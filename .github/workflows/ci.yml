@@ -1,0 +1,43 @@
+name: Linux Ops Pipeline CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # 1. Mengambil kode dari repository
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # 2. Linting Shell Script sederhana (Cek syntax bash)
+      - name: Lint Shell Script
+        run: |
+          echo "Melakukan linting pada monitor.sh..."
+          bash -n scripts/monitor.sh
+
+      # 3. Login ke GitHub Container Registry (GHCR)
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 4. Build dan Push Docker Image ke GHCR
+      - name: Build and Push Docker Image
+        run: |
+          # Mengubah nama repository menjadi lowercase karena Docker registry mewajibkan huruf kecil
+          IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          
+          echo "Building Docker image untuk $IMAGE_NAME..."
+          docker build -t $IMAGE_NAME:latest .
+          
+          echo "Pushing image ke GHCR..."
+          docker push $IMAGE_NAME:latest
